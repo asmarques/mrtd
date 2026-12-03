@@ -235,7 +235,7 @@ fn parse_identity_card(data: &str, check: bool) -> Result<Document, Error> {
         verify_check_digit(&data[5..14], char_to_num(data, 14)?)?;
     }
 
-    let nationality = str::from_utf8(&mrz[2..5]).unwrap().replace('<', "");
+    let nationality = str::from_utf8(&mrz[45..48]).unwrap().replace('<', "");
     let mut birth_date =
         NaiveDate::parse_from_str(str::from_utf8(&mrz[30..36]).unwrap(), DATE_FORMAT)
             .map_err(|_| Error::InvalidBirthDate)?;
@@ -496,6 +496,27 @@ mod tests {
                 assert_eq!(identity_card.expiry_date.day(), 2);
                 assert_eq!(identity_card.optional_data_1, None);
                 assert_eq!(identity_card.optional_data_2, None);
+            }
+            _ => panic!("unexpected document"),
+        }
+    }
+
+    #[test]
+    fn parse_identity_card_nationality_differs_from_issuing_state() {
+        // Residence permit (document code AR) issued by one state to a
+        // national of another: the nationality (line 2, positions 16-18)
+        // differs from the issuing state (line 1, positions 3-5).
+        let mrz = "ARD<<Y012345676<<<<<<<<<<<<<<<\
+        8503150M3106305TUR<<<<<<<<<<<4\
+        YILMAZ<<AHMET<<<<<<<<<<<<<<<<<";
+
+        match parse(mrz, true).unwrap() {
+            Document::IdentityCard(identity_card) => {
+                assert_eq!(identity_card.country, "D");
+                assert_eq!(identity_card.nationality, "TUR");
+                assert_eq!(identity_card.document_number, "Y01234567");
+                assert_eq!(identity_card.surnames, vec!["YILMAZ"]);
+                assert_eq!(identity_card.given_names, vec!["AHMET"]);
             }
             _ => panic!("unexpected document"),
         }
