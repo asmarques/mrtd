@@ -103,6 +103,22 @@ fn verify_check_digit(slice: &str, check_digit: u32) -> Result<(), Error> {
     }
 }
 
+// Doc 9303-3 §4.8 gives dates as YYMMDD without saying how to pick the
+// century. A date of birth can't be in the future, so if it would be later
+// than `today` it belongs to the previous century.
+fn parse_birth_date(data: &str, today: NaiveDate) -> Result<NaiveDate, Error> {
+    let birth_date =
+        NaiveDate::parse_from_str(data, DATE_FORMAT).map_err(|_| Error::InvalidBirthDate)?;
+
+    if birth_date > today {
+        birth_date
+            .with_year(birth_date.year() - 100)
+            .ok_or(Error::InvalidBirthDate)
+    } else {
+        Ok(birth_date)
+    }
+}
+
 fn parse_optional_data(data: &str) -> Option<String> {
     let str = data.trim_matches('<');
     if str.is_empty() {
@@ -148,16 +164,7 @@ fn parse_passport(data: &str, check: bool) -> Result<Document, Error> {
     }
 
     let nationality = str::from_utf8(&mrz[54..57]).unwrap().replace('<', "");
-    let mut birth_date =
-        NaiveDate::parse_from_str(str::from_utf8(&mrz[57..63]).unwrap(), DATE_FORMAT)
-            .map_err(|_| Error::InvalidBirthDate)?;
-
-    let birth_year = birth_date.year();
-    let current_year = Utc::now().year();
-
-    if birth_year > current_year {
-        birth_date = birth_date.with_year(birth_year - 100).unwrap();
-    }
+    let birth_date = parse_birth_date(&data[57..63], Utc::now().date_naive())?;
 
     if check {
         verify_check_digit(&data[57..63], char_to_num(data, 63)?)?;
@@ -236,16 +243,7 @@ fn parse_identity_card(data: &str, check: bool) -> Result<Document, Error> {
     }
 
     let nationality = str::from_utf8(&mrz[45..48]).unwrap().replace('<', "");
-    let mut birth_date =
-        NaiveDate::parse_from_str(str::from_utf8(&mrz[30..36]).unwrap(), DATE_FORMAT)
-            .map_err(|_| Error::InvalidBirthDate)?;
-
-    let birth_year = birth_date.year();
-    let current_year = Utc::now().year();
-
-    if birth_year > current_year {
-        birth_date = birth_date.with_year(birth_year - 100).unwrap();
-    }
+    let birth_date = parse_birth_date(&data[30..36], Utc::now().date_naive())?;
 
     if check {
         verify_check_digit(&data[30..36], char_to_num(data, 36)?)?;
@@ -432,6 +430,31 @@ mod tests {
                    L898902C36UTO7A08122F1204159ZE184226B<<<<<10";
         let error = parse(mrz, true).unwrap_err();
         assert_eq!(error, Error::InvalidBirthDate);
+    }
+
+    #[test]
+    fn parse_birth_date_never_in_the_future() {
+        let date = |y, m, d| NaiveDate::from_ymd_opt(y, m, d).unwrap();
+        let day_before = date(2034, 7, 11);
+        let same_day = date(2034, 7, 12);
+
+        assert_eq!(
+            parse_birth_date("340712", day_before),
+            Ok(date(1934, 7, 12))
+        );
+        assert_eq!(parse_birth_date("340712", same_day), Ok(date(2034, 7, 12)));
+        assert_eq!(
+            parse_birth_date("580225", day_before),
+            Ok(date(1958, 2, 25))
+        );
+        assert_eq!(
+            parse_birth_date("740812", day_before),
+            Ok(date(1974, 8, 12))
+        );
+        assert_eq!(
+            parse_birth_date("7A0812", day_before),
+            Err(Error::InvalidBirthDate)
+        );
     }
 
     #[test]
