@@ -36,7 +36,7 @@ pub enum Gender {
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Passport {
-    /// Country (ISO 3166-1 code)
+    /// Issuing state or organization (ICAO Doc 9303-3 three-letter code)
     pub country: String,
     /// Surname
     pub surnames: Vec<String>,
@@ -44,7 +44,7 @@ pub struct Passport {
     pub given_names: Vec<String>,
     /// Passport number
     pub passport_number: String,
-    /// Nationality (ISO 3166-1 code)
+    /// Nationality (ICAO Doc 9303-3 three-letter code)
     pub nationality: String,
     /// Date of birth
     pub birth_date: NaiveDate,
@@ -60,7 +60,7 @@ pub struct Passport {
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct IdentityCard {
-    /// Country (ISO 3166-1 code)
+    /// Issuing state or organization (ICAO Doc 9303-3 three-letter code)
     pub country: String,
     /// Surname
     pub surnames: Vec<String>,
@@ -68,7 +68,7 @@ pub struct IdentityCard {
     pub given_names: Vec<String>,
     /// Document number
     pub document_number: String,
-    /// Nationality (ISO 3166-1 code)
+    /// Nationality (ICAO Doc 9303-3 three-letter code)
     pub nationality: String,
     /// Date of birth
     pub birth_date: NaiveDate,
