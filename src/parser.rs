@@ -119,7 +119,7 @@ fn parse_passport(data: &str, check: bool) -> Result<Document, Error> {
     }
 
     let country = str::from_utf8(&mrz[2..5]).unwrap().replace('<', "");
-    let mut names = str::from_utf8(&mrz[5..43])
+    let mut names = str::from_utf8(&mrz[5..44])
         .unwrap()
         .split("<<")
         .collect::<Vec<_>>();
@@ -386,6 +386,19 @@ mod tests {
                 assert_eq!(passport.expiry_date.month(), 1);
                 assert_eq!(passport.expiry_date.day(), 1);
                 assert_eq!(passport.optional_data, Some("A<<B<<<C".into()));
+            }
+            _ => panic!("unexpected document"),
+        }
+    }
+
+    #[test]
+    fn parse_passport_truncated_name_keeps_last_character() {
+        let mrz = "PPUTONILAVADHANANANDA<<CHAYAPA<DEJTHAMRONG<K\
+                   L898902C36UTO7408122F3404159ZE184226B<<<<<16";
+        match parse(mrz, true).unwrap() {
+            Document::Passport(passport) => {
+                assert_eq!(passport.surnames, vec!["NILAVADHANANANDA"]);
+                assert_eq!(passport.given_names, vec!["CHAYAPA", "DEJTHAMRONG", "K"]);
             }
             _ => panic!("unexpected document"),
         }
