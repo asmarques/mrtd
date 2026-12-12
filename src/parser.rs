@@ -17,6 +17,11 @@ const DATE_FORMAT: &str = "%y%m%d";
 // and
 // Field specification from https://www.icao.int/publications/Documents/9303_p5_cons_en.pdf
 pub(crate) fn parse(data: &str, check: bool) -> Result<Document, Error> {
+    // Accept the MRZ either as one string or as its lines separated by line
+    // breaks, ignoring whitespace around each line.
+    let data: String = data.lines().map(str::trim).collect();
+    let data = data.as_str();
+
     if VALID_PASSPORT_MRZ.is_match(data) {
         parse_passport(data, check)
     } else if VALID_IDENTITY_CARD_MRZ.is_match(data) {
@@ -423,6 +428,20 @@ mod tests {
     }
 
     #[test]
+    fn parse_passport_with_line_breaks() {
+        let mrz = "PPUTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\n\
+                   L898902C36UTO7408122F3404159ZE184226B<<<<<16\n";
+        match parse(mrz, true).unwrap() {
+            Document::Passport(passport) => {
+                assert_eq!(passport.passport_number, "L898902C3");
+                assert_eq!(passport.surnames, vec!["ERIKSSON"]);
+                assert_eq!(passport.given_names, vec!["ANNA", "MARIA"]);
+            }
+            _ => panic!("unexpected document"),
+        }
+    }
+
+    #[test]
     fn parse_passport_invalid_length() {
         let mrz = "ABC<<";
         let error = parse(mrz, true).unwrap_err();
@@ -656,6 +675,21 @@ mod tests {
         parse(mrz, false).unwrap();
         let error = parse(mrz, true).unwrap_err();
         assert_eq!(error, Error::BadCheckDigit);
+    }
+
+    #[test]
+    fn parse_identity_card_with_crlf_and_surrounding_whitespace() {
+        let mrz = "  I<UTOD231458907<<<<<<<<<<<<<<<\r\n\
+                   7408122F1204159UTO<<<<<<<<<<<6 \r\n\
+                   ERIKSSON<<ANNA<MARIA<<<<<<<<<<\r\n";
+        match parse(mrz, true).unwrap() {
+            Document::IdentityCard(identity_card) => {
+                assert_eq!(identity_card.document_number, "D23145890");
+                assert_eq!(identity_card.surnames, vec!["ERIKSSON"]);
+                assert_eq!(identity_card.given_names, vec!["ANNA", "MARIA"]);
+            }
+            _ => panic!("unexpected document"),
+        }
     }
 
     #[test]

@@ -11,6 +11,8 @@ Supported travel documents:
 - Passport
 - Identity Card
 
+The MRZ can be given either as one string with its lines joined, or with its lines separated by line breaks (`\n` or `\r\n`). Whitespace around each line is ignored.
+
 ## Example
 
 ```rust

@@ -1,5 +1,9 @@
 //! A Rust parser for the machine-readable zone (MRZ) of machine-readable travel documents (MRTD)
 //! as defined by ICAO Document 9303.
+//!
+//! The MRZ can be given either as one string with its lines joined, or with its
+//! lines separated by line breaks (`\n` or `\r\n`). Whitespace around each line
+//! is ignored.
 
 mod document;
 mod error;
