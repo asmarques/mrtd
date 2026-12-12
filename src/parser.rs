@@ -237,10 +237,31 @@ fn parse_identity_card(data: &str, check: bool) -> Result<Document, Error> {
         .map(String::from)
         .collect::<Vec<_>>();
 
-    let document_number = str::from_utf8(&mrz[5..14]).unwrap().replace('<', "");
-    if check {
-        verify_check_digit(&data[5..14], char_to_num(data, 14)?)?;
-    }
+    // Doc 9303-5 §4.2.2 note j and §4.2.4: a document number longer than 9
+    // characters has its first 9 characters in line 1 positions 6-14, a filler
+    // in position 15 instead of the check digit, and the rest of the number
+    // followed by its check digit and a filler from position 16 on.
+    let long_number_len = data[15..30].find('<').unwrap_or(15);
+    let (document_number, optional_data_1) = if mrz[14] == b'<' && long_number_len >= 2 {
+        // The check digit covers positions 6-14 and 16 to the end of the
+        // number, leaving out the filler in position 15.
+        let full_number = format!("{}{}", &data[5..14], &data[15..15 + long_number_len - 1]);
+        if check {
+            verify_check_digit(&full_number, char_to_num(data, 15 + long_number_len - 1)?)?;
+        }
+        (
+            full_number.replace('<', ""),
+            parse_optional_data(&data[15 + long_number_len..30]),
+        )
+    } else {
+        if check {
+            verify_check_digit(&data[5..14], char_to_num(data, 14)?)?;
+        }
+        (
+            data[5..14].replace('<', ""),
+            parse_optional_data(&data[15..30]),
+        )
+    };
 
     let nationality = str::from_utf8(&mrz[45..48]).unwrap().replace('<', "");
     let birth_date = parse_birth_date(&data[30..36], Utc::now().date_naive())?;
@@ -271,7 +292,6 @@ fn parse_identity_card(data: &str, check: bool) -> Result<Document, Error> {
         verify_check_digit(&comp_check_digit_str, char_to_num(data, 59)?)?;
     }
 
-    let optional_data_1 = parse_optional_data(&data[15..30]);
     let optional_data_2 = parse_optional_data(&data[48..59]);
 
     Ok(Document::IdentityCard(IdentityCard {
@@ -584,6 +604,58 @@ mod tests {
             }
             _ => panic!("unexpected document"),
         }
+    }
+
+    #[test]
+    fn parse_identity_card_long_document_number() {
+        let mrz = "I<UTOD23145890<AB33<<<<<<<<<<<\
+        7408122F1204159UTO<<<<<<<<<<<8\
+        ERIKSSON<<ANNA<MARIA<<<<<<<<<<";
+
+        for check in [true, false] {
+            match parse(mrz, check).unwrap() {
+                Document::IdentityCard(identity_card) => {
+                    assert_eq!(identity_card.country, "UTO");
+                    assert_eq!(identity_card.document_number, "D23145890AB3");
+                    assert_eq!(identity_card.optional_data_1, None);
+                    assert_eq!(identity_card.optional_data_2, None);
+                    assert_eq!(identity_card.surnames, vec!["ERIKSSON"]);
+                    assert_eq!(identity_card.given_names, vec!["ANNA", "MARIA"]);
+                    assert_eq!(
+                        identity_card.birth_date,
+                        NaiveDate::from_ymd_opt(1974, 8, 12).unwrap()
+                    );
+                }
+                _ => panic!("unexpected document"),
+            }
+        }
+    }
+
+    #[test]
+    fn parse_identity_card_long_document_number_with_optional_data() {
+        let mrz = "I<UTOD23145890<AB33<A<<<B<<<C<\
+        7408122F1204159UTO<<<<<<<<<<<3\
+        ERIKSSON<<ANNA<MARIA<<<<<<<<<<";
+
+        match parse(mrz, true).unwrap() {
+            Document::IdentityCard(identity_card) => {
+                assert_eq!(identity_card.document_number, "D23145890AB3");
+                assert_eq!(identity_card.optional_data_1, Some("A<<<B<<<C".into()));
+            }
+            _ => panic!("unexpected document"),
+        }
+    }
+
+    #[test]
+    fn parse_identity_card_long_document_number_bad_check_digit() {
+        // The document number check digit should be 3, not 7.
+        let mrz = "I<UTOD23145890<AB37<<<<<<<<<<<\
+        7408122F1204159UTO<<<<<<<<<<<0\
+        ERIKSSON<<ANNA<MARIA<<<<<<<<<<";
+
+        parse(mrz, false).unwrap();
+        let error = parse(mrz, true).unwrap_err();
+        assert_eq!(error, Error::BadCheckDigit);
     }
 
     #[test]

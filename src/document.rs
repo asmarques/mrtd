@@ -66,7 +66,8 @@ pub struct IdentityCard {
     pub surnames: Vec<String>,
     /// Given names
     pub given_names: Vec<String>,
-    /// Document number
+    /// Document number, including any characters beyond the 9th
+    /// (Doc 9303-5 §4.2.4)
     pub document_number: String,
     /// Nationality (ICAO Doc 9303-3 three-letter code)
     pub nationality: String,
@@ -76,7 +77,9 @@ pub struct IdentityCard {
     pub gender: Gender,
     /// Date of expiry
     pub expiry_date: NaiveDate,
-    /// Optional data in line 1 positions 16–30 (Doc 9303-5 §4.2.2.1).
+    /// Optional data in line 1 positions 16–30 (Doc 9303-5 §4.2.2.1), after the
+    /// end of the document number and its check digit if the number is longer
+    /// than 9 characters.
     pub optional_data_1: Option<String>,
     /// Optional data in line 2 positions 19–29 (Doc 9303-5 §4.2.2.2).
     pub optional_data_2: Option<String>,
