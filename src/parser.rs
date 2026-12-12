@@ -139,6 +139,7 @@ fn parse_passport(data: &str, check: bool) -> Result<Document, Error> {
         return Err(Error::InvalidDocumentType);
     }
 
+    let document_code = data[0..2].replace('<', "");
     let country = str::from_utf8(&mrz[2..5]).unwrap().replace('<', "");
     let mut names = str::from_utf8(&mrz[5..44])
         .unwrap()
@@ -198,6 +199,7 @@ fn parse_passport(data: &str, check: bool) -> Result<Document, Error> {
     let optional_data = parse_optional_data(&data[72..86]);
 
     Ok(Document::Passport(Passport {
+        document_code,
         country,
         surnames,
         given_names,
@@ -217,6 +219,7 @@ fn parse_identity_card(data: &str, check: bool) -> Result<Document, Error> {
         return Err(Error::InvalidDocumentType);
     }
 
+    let document_code = data[0..2].replace('<', "");
     let country = str::from_utf8(&mrz[2..5]).unwrap().replace('<', "");
 
     let mut names = str::from_utf8(&mrz[60..])
@@ -300,6 +303,7 @@ fn parse_identity_card(data: &str, check: bool) -> Result<Document, Error> {
     let optional_data_2 = parse_optional_data(&data[48..59]);
 
     Ok(Document::IdentityCard(IdentityCard {
+        document_code,
         country,
         surnames,
         given_names,
@@ -348,6 +352,7 @@ mod tests {
                    L898902C36UTO7408122F1204159ZE184226B<<<<<10";
         match parse(mrz, true).unwrap() {
             Document::Passport(passport) => {
+                assert_eq!(passport.document_code, "P");
                 assert_eq!(passport.country, "UTO");
                 assert_eq!(passport.surnames, vec!["ERIKSSON"]);
                 assert_eq!(passport.given_names, vec!["ANNA", "MARIA"]);
@@ -420,6 +425,7 @@ mod tests {
                    L898902C36UTO7408122F3404159ZE184226B<<<<<16";
         match parse(mrz, true).unwrap() {
             Document::Passport(passport) => {
+                assert_eq!(passport.document_code, "PP");
                 assert_eq!(passport.surnames, vec!["NILAVADHANANANDA"]);
                 assert_eq!(passport.given_names, vec!["CHAYAPA", "DEJTHAMRONG", "K"]);
             }
@@ -530,6 +536,7 @@ mod tests {
 
         match parse(mrz, true).unwrap() {
             Document::IdentityCard(identity_card) => {
+                assert_eq!(identity_card.document_code, "C");
                 assert_eq!(identity_card.country, "ITA");
                 assert_eq!(identity_card.surnames, vec!["ROSSI"]);
                 assert_eq!(identity_card.given_names, vec!["BIANCA"]);
@@ -587,6 +594,7 @@ mod tests {
 
         match parse(mrz, true).unwrap() {
             Document::IdentityCard(identity_card) => {
+                assert_eq!(identity_card.document_code, "AR");
                 assert_eq!(identity_card.country, "D");
                 assert_eq!(identity_card.nationality, "TUR");
                 assert_eq!(identity_card.document_number, "Y01234567");
@@ -634,6 +642,7 @@ mod tests {
         for check in [true, false] {
             match parse(mrz, check).unwrap() {
                 Document::IdentityCard(identity_card) => {
+                    assert_eq!(identity_card.document_code, "I");
                     assert_eq!(identity_card.country, "UTO");
                     assert_eq!(identity_card.document_number, "D23145890AB3");
                     assert_eq!(identity_card.optional_data_1, None);

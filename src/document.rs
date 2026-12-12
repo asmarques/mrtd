@@ -36,6 +36,8 @@ pub enum Gender {
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Passport {
+    /// Document code, such as P or PP (Doc 9303-4 §4.4)
+    pub document_code: String,
     /// Issuing state or organization (ICAO Doc 9303-3 three-letter code)
     pub country: String,
     /// Surname
@@ -60,6 +62,8 @@ pub struct Passport {
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct IdentityCard {
+    /// Document code, such as I, C or AR (Doc 9303-5 §4.2.2.1)
+    pub document_code: String,
     /// Issuing state or organization (ICAO Doc 9303-3 three-letter code)
     pub country: String,
     /// Surname
